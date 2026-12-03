@@ -1,6 +1,5 @@
 // REPLACE THIS WITH YOUR LIVE RENDER URL (no trailing slash)
 const API_BASE_URL = "https://geeta-hostel-management.onrender.com/";
-
 let occupancyChartInstance = null;
 let genderChartInstance = null;
 
