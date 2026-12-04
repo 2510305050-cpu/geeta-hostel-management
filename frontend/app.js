@@ -156,20 +156,101 @@ function renderCharts(hostels, summary) {
   });
 }
 
-// --- STUDENTS ---
-async function loadStudents() {
-  const hostel = document.getElementById("filter-hostel").value;
-  const search = document.getElementById("search-student").value;
-  const params = new URLSearchParams({ hostel, search });
-  const students = await apiFetch(`/api/students?${params.toString()}`);
+// // --- STUDENTS ---
+// async function loadStudents() {
+//   const hostel = document.getElementById("filter-hostel").value;
+//   const search = document.getElementById("search-student").value;
+//   const params = new URLSearchParams({ hostel, search });
+//   const students = await apiFetch(`/api/students?${params.toString()}`);
 
+//   const tbody = document.getElementById("students-tbody");
+//   if (!students.length) {
+//     tbody.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-slate-400">No students found.</td></tr>`;
+//     return;
+//   }
+
+//   tbody.innerHTML = students
+//     .map(
+//       (s) => `
+//       <tr>
+//         <td class="p-2.5">
+//           <div class="font-medium text-slate-900">${s.name}</div>
+//           <div class="text-xs text-slate-500">${s.rollNo} • ${s.course} • ${s.phone}</div>
+//         </td>
+//         <td class="p-2.5">
+//           <div class="font-medium">${s.hostelName}</div>
+//           <div class="text-xs text-slate-500">Room ${s.roomNo}</div>
+//         </td>
+//         <td class="p-2.5">
+//           <button onclick="toggleFee('${s.id}')" class="text-xs font-medium px-2.5 py-1 rounded-full ${
+//             s.feeStatus === "Paid"
+//               ? "bg-emerald-100 text-emerald-700"
+//               : "bg-amber-100 text-amber-700"
+//           }">
+//             ${s.feeStatus}
+//           </button>
+//         </td>
+//         <td class="p-2.5 text-right">
+//           <button onclick="vacateStudent('${s.id}')" class="text-xs text-rose-600 hover:underline font-medium">
+//             Vacate
+//           </button>
+//         </td>
+//       </tr>
+//     `
+//     )
+//     .join("");
+// }
+
+// document.getElementById("student-form").addEventListener("submit", async (e) => {
+//   e.preventDefault();
+//   const payload = Object.fromEntries(new FormData(e.target).entries());
+//   try {
+//     await apiFetch("/api/students", { method: "POST", body: JSON.stringify(payload) });
+//     e.target.reset();
+//     showToast("Room allotted successfully!");
+//     await Promise.all([loadDashboard(), loadStudents()]);
+//   } catch (err) {
+//     showToast(err.message, true);
+//   }
+// });
+
+// window.toggleFee = async (id) => {
+//   try {
+//     await apiFetch(`/api/students/${id}/fee`, { method: "PATCH" });
+//     showToast("Fee status updated.");
+//     loadStudents();
+//   } catch (err) {
+//     showToast(err.message, true);
+//   }
+// };
+
+// window.vacateStudent = async (id) => {
+//   if (!confirm("Vacate this student and free their bed?")) return;
+//   try {
+//     await apiFetch(`/api/students/${id}`, { method: "DELETE" });
+//     showToast("Bed vacated.");
+//     await Promise.all([loadDashboard(), loadStudents()]);
+//   } catch (err) {
+//     showToast(err.message, true);
+//   }
+// };
+
+// document.getElementById("filter-hostel").addEventListener("change", loadStudents);
+// document.getElementById("search-student").addEventListener("input", loadStudents);
+
+
+let cachedStudents = [];
+let visibleStudentsCount = 50;
+
+function renderStudentsTable() {
   const tbody = document.getElementById("students-tbody");
-  if (!students.length) {
+  if (!cachedStudents.length) {
     tbody.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-slate-400">No students found.</td></tr>`;
     return;
   }
 
-  tbody.innerHTML = students
+  const slice = cachedStudents.slice(0, visibleStudentsCount);
+  const rows = slice
     .map(
       (s) => `
       <tr>
@@ -199,45 +280,42 @@ async function loadStudents() {
     `
     )
     .join("");
+
+  const footer = `
+    <tr class="bg-slate-50">
+      <td colspan="4" class="p-3 text-center text-xs text-slate-600">
+        Showing <strong>${slice.length}</strong> of <strong>${cachedStudents.length}</strong> hostellers
+        ${
+          slice.length < cachedStudents.length
+            ? `<button onclick="showMoreStudents()" class="ml-3 px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md font-medium">Show 50 More</button>
+               <button onclick="showAllStudents()" class="ml-1.5 px-3 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-md font-medium">Show All</button>`
+            : ""
+        }
+      </td>
+    </tr>
+  `;
+
+  tbody.innerHTML = rows + footer;
 }
 
-document.getElementById("student-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const payload = Object.fromEntries(new FormData(e.target).entries());
-  try {
-    await apiFetch("/api/students", { method: "POST", body: JSON.stringify(payload) });
-    e.target.reset();
-    showToast("Room allotted successfully!");
-    await Promise.all([loadDashboard(), loadStudents()]);
-  } catch (err) {
-    showToast(err.message, true);
-  }
-});
-
-window.toggleFee = async (id) => {
-  try {
-    await apiFetch(`/api/students/${id}/fee`, { method: "PATCH" });
-    showToast("Fee status updated.");
-    loadStudents();
-  } catch (err) {
-    showToast(err.message, true);
-  }
+window.showMoreStudents = () => {
+  visibleStudentsCount += 50;
+  renderStudentsTable();
 };
 
-window.vacateStudent = async (id) => {
-  if (!confirm("Vacate this student and free their bed?")) return;
-  try {
-    await apiFetch(`/api/students/${id}`, { method: "DELETE" });
-    showToast("Bed vacated.");
-    await Promise.all([loadDashboard(), loadStudents()]);
-  } catch (err) {
-    showToast(err.message, true);
-  }
+window.showAllStudents = () => {
+  visibleStudentsCount = cachedStudents.length;
+  renderStudentsTable();
 };
 
-document.getElementById("filter-hostel").addEventListener("change", loadStudents);
-document.getElementById("search-student").addEventListener("input", loadStudents);
-
+async function loadStudents() {
+  const hostel = document.getElementById("filter-hostel").value;
+  const search = document.getElementById("search-student").value;
+  const params = new URLSearchParams({ hostel, search });
+  cachedStudents = await apiFetch(`/api/students?${params.toString()}`);
+  visibleStudentsCount = 50;
+  renderStudentsTable();
+}
 // --- COMPLAINTS ---
 async function loadComplaints() {
   const list = await apiFetch("/api/complaints");
